@@ -24,7 +24,6 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-//    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class); // @Slf4j annotation
 
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorResponse> handleValidation(ValidationException ex, HttpServletRequest req) {
