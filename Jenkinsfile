@@ -7,31 +7,26 @@ pipeline {
     }
 
     environment {
-        IMAGE_NAME = 'elmakhtarlaarif/eventpro'   // must be lowercase: <dockerhub-username>/<image>
+        IMAGE_NAME = 'elmakhtarlaarif/eventpro'
         IMAGE_TAG  = "${env.BUILD_NUMBER}"
     }
 
     stages {
-//Download source code
         stage('Checkout') {
             steps { checkout scm }
         }
-//Compile the application
         stage('Build') {
             steps {
                 sh 'chmod +x gradlew'
                 sh './gradlew clean assemble -x test --no-daemon'
             }
         }
-// Execute unit tests
         stage('Tests') {
             steps { sh './gradlew test jacocoTestReport --no-daemon' }
         }
-// Verify minimum 80% coverage
         stage('Coverage >= 80%') {
             steps { sh './gradlew jacocoTestCoverageVerification --no-daemon' }
         }
-//Analyze code quality
         stage('SonarQube Analysis') {
             steps {
                 withSonarQubeEnv('sonarqube') {
@@ -71,9 +66,9 @@ pipeline {
 
     post {
         always {
-            junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
-            archiveArtifacts artifacts: 'build/reports/jacoco/test/**', allowEmptyArchive: true
-            archiveArtifacts artifacts: 'build/libs/*.jar', allowEmptyArchive: true, fingerprint: true
+            junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'//Publishes JUnit test results in Jenkins.
+            archiveArtifacts artifacts: 'build/reports/jacoco/test/**', allowEmptyArchive: true //Archives your JaCoCo reports in Jenkins.
+            archiveArtifacts artifacts: 'build/libs/*.jar', allowEmptyArchive: true, fingerprint: true//Archives your generated JAR files.
         }
         success {
             echo "Pipeline OK, image ${IMAGE_NAME}:${IMAGE_TAG} pushed"
