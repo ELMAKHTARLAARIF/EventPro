@@ -1,7 +1,9 @@
 package com.eventpro.entity;
 
+import com.eventpro.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
+
 import java.time.*;
 
 @Entity
@@ -22,7 +24,9 @@ public abstract class User {
 
     @Column(nullable = false)
     private String motDePasse;
-
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Role role;
     private boolean actif = true;
 
     private LocalDate dateInscription = LocalDate.now();
