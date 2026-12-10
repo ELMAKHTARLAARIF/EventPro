@@ -33,7 +33,7 @@ public class ClientService {
         utilisateurService.verifierEmailLibre(dto.email());
 
         Client client = utilisateurMapper.toClient(dto);       // nom, email, telephone
-        client.setMotDePasse(utilisateurService.hasher(dto.motDePasse()));
+        client.setPassword(utilisateurService.hasher(dto.password()));
         utilisateurService.nettoyer(client);
 
         return utilisateurMapper.toResponse(clientRepository.save(client));

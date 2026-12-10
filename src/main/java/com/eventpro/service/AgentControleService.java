@@ -27,7 +27,7 @@ public class AgentControleService {
         utilisateurService.verifierEmailLibre(dto.email());
 
         AgentControle agent = utilisateurMapper.toAgentControle(dto);
-        agent.setMotDePasse(utilisateurService.hasher(dto.motDePasse()));
+        agent.setPassword(utilisateurService.hasher(dto.password()));
         utilisateurService.nettoyer(agent);
 
         return utilisateurMapper.toResponse(agentControleRepository.save(agent));

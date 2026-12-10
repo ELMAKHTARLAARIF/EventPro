@@ -27,7 +27,7 @@ public class AdministrateurService {
         utilisateurService.verifierEmailLibre(dto.email());
 
         Administrateur administrateur = utilisateurMapper.toAdministrateur(dto);
-        administrateur.setMotDePasse(utilisateurService.hasher(dto.motDePasse()));
+        administrateur.setPassword(utilisateurService.hasher(dto.password()));
         utilisateurService.nettoyer(administrateur);
 
         return utilisateurMapper.toResponse(administrateurRepository.save(administrateur));

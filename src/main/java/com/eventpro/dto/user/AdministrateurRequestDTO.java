@@ -10,6 +10,6 @@ public record AdministrateurRequestDTO(
         @NotBlank(message = "Le nom est obligatoire") String nom,
         @NotBlank(message = "L'email est obligatoire") @Email(message = "Email invalide") String email,
         @NotBlank(message = "Le mot de passe est obligatoire")
-        @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caracteres") String motDePasse
+        @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caracteres") String password
 ) {
 }

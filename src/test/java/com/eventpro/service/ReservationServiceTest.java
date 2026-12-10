@@ -73,7 +73,7 @@ class ReservationServiceTest {
 
         client = new Client();
         client.setId(2L);
-        client.setActif(true);
+        client.setEnabled(true);
 
         vip = categorie(1L, "VIP", "100.00", 4);
         standard = categorie(2L, "Standard", "50.00", 6);
@@ -187,7 +187,7 @@ class ReservationServiceTest {
 
     @Test
     void create_clientDesactive_403() {
-        client.setActif(false);
+        client.setEnabled(false);
         evenementEtClientTrouves();
 
         assertErreur(403, () -> reservationService.create(requete(ligne(1L, 1))));

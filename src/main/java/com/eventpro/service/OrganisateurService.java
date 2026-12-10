@@ -44,7 +44,7 @@ public class OrganisateurService {
         utilisateurService.verifierEmailLibre(dto.email());
 
         Organisateur organisateur = utilisateurMapper.toOrganisateur(dto);     // nom, email
-        organisateur.setMotDePasse(utilisateurService.hasher(dto.motDePasse()));
+        organisateur.setPassword(utilisateurService.hasher(dto.password()));
         utilisateurService.nettoyer(organisateur);
 
         return utilisateurMapper.toResponse(organisateurRepository.save(organisateur));

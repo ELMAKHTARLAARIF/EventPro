@@ -64,7 +64,7 @@ public class UtilisateurService {
     @Transactional
     public UtilisateurResponseDTO changerActivation(Long id, boolean actif) {
         User user = findUser(id);
-        user.setActif(actif);
+        user.setEnabled(actif);
         return utilisateurMapper.toResponse(user);
     }
 

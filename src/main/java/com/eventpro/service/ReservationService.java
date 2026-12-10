@@ -59,7 +59,7 @@ public class ReservationService {
         verifierVentesOuvertes(evenement);
 
         Client client = clientRepository.findById(dto.clientId()).orElseThrow(() -> new ResourceNotFoundException("Client introuvable : " + dto.clientId()));
-        if (!client.isActif()) {
+        if (!client.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte est desactive");
         }
 

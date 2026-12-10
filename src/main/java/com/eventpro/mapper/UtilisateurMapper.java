@@ -15,19 +15,19 @@ public interface UtilisateurMapper {
     UtilisateurResponseDTO toResponse(User user);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "motDePasse", ignore = true)
+    @Mapping(target = "password", ignore = true)
     Client toClient(ClientRequestDTO dto);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "motDePasse", ignore = true)
+    @Mapping(target = "password", ignore = true)
     Organisateur toOrganisateur(OrganisateurRequestDTO dto);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "motDePasse", ignore = true)
+    @Mapping(target = "password", ignore = true)
     Administrateur toAdministrateur(AdministrateurRequestDTO dto);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "motDePasse", ignore = true)
+    @Mapping(target = "password", ignore = true)
     AgentControle toAgentControle(AgentControleRequestDTO dto);
 
     void updateClient(ClientUpdateDTO dto, @MappingTarget Client client);

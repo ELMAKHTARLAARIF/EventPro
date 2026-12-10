@@ -41,14 +41,14 @@ class OrganisateurServiceTest {
         Organisateur o = new Organisateur();
         UtilisateurResponseDTO response = mock(UtilisateurResponseDTO.class);
         when(dto.email()).thenReturn("o@b.com");
-        when(dto.motDePasse()).thenReturn("secret");
+        when(dto.password()).thenReturn("secret");
         when(utilisateurMapper.toOrganisateur(dto)).thenReturn(o);
         when(utilisateurService.hasher("secret")).thenReturn("HASH");
         when(organisateurRepository.save(o)).thenReturn(o);
         when(utilisateurMapper.toResponse(o)).thenReturn(response);
 
         assertSame(response, service.create(dto));
-        assertEquals("HASH", o.getMotDePasse());
+        assertEquals("HASH", o.getPassword());
         verify(utilisateurService).verifierEmailLibre("o@b.com");
         verify(utilisateurService).nettoyer(o);
     }

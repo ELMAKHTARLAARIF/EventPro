@@ -32,7 +32,7 @@ public class CheckInService {
 
         // only an active agent can scan (the person standing at the entrance of the event)
         AgentControle agent = agentRepository.findById(dto.agentId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Agent introuvable : " + dto.agentId()));
-        if (!agent.isActif()) {
+        if (!agent.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte est desactive");
         }
 
