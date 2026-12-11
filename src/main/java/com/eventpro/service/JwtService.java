@@ -66,10 +66,6 @@ public class JwtService {
         return jws.getPayload();
     }
 
-    public String extractUsername(String token) {
-        return parseAndValidate(token).getSubject();
-    }
-
     public long getAccessExpirationMs() {
         return accessExpirationMs;
     }
