@@ -37,11 +37,13 @@ public class CategorieBilletService {
     }
 
     @Transactional
-    public CategorieBilletResponseDTO create(Long evenementId, CategorieBilletRequestDTO dto) {
+    public CategorieBilletResponseDTO create(Long evenementId, CategorieBilletRequestDTO dto, Long userId, boolean admin) {
 
         Evenement evenement = findEvenement(evenementId);
+        verifierProprietaire(evenement, userId, admin);
         verifierModifiable(evenement);   // if status termine or ANNULE can't modifiable
-//          if categorie already exist don't create it again
+
+        // if categorie already exist don't create it again
         if (categorieBilletRepository.existsByNomIgnoreCaseAndEvenementId(dto.nom().trim(), evenementId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette categorie existe deja pour cet evenement");
         }
@@ -57,7 +59,7 @@ public class CategorieBilletService {
 
     @Transactional(readOnly = true)
     public List<CategorieBilletResponseDTO> findByEvenement(Long evenementId) {
-        findEvenement(evenementId);       // many to one id evenment kanjib gae3 les categorie dyal evenement
+        findEvenement(evenementId);
         return categorieMapper.toResponseList(categorieBilletRepository.findByEvenementId(evenementId));
     }
 
@@ -67,10 +69,11 @@ public class CategorieBilletService {
     }
 
     @Transactional
-    public CategorieBilletResponseDTO update(Long evenementId, Long categorieId, CategorieBilletRequestDTO dto) {
+    public CategorieBilletResponseDTO update(Long evenementId, Long categorieId, CategorieBilletRequestDTO dto, Long userId, boolean admin) {
 
         CategorieBillet categorie = findCategorie(evenementId, categorieId);
         Evenement evenement = categorie.getEvenement();
+        verifierProprietaire(evenement, userId, admin);
         verifierModifiable(evenement);
 
         if (categorieBilletRepository.existsByNomIgnoreCaseAndEvenementIdAndIdNot(dto.nom().trim(), evenementId, categorieId)) {
@@ -91,9 +94,10 @@ public class CategorieBilletService {
     }
 
     @Transactional
-    public void delete(Long evenementId, Long categorieId) {
+    public void delete(Long evenementId, Long categorieId, Long userId, boolean admin) {
 
         CategorieBillet categorie = findCategorie(evenementId, categorieId);
+        verifierProprietaire(categorie.getEvenement(), userId, admin);
 
         if (categorie.getEvenement().getStatut() != StatutEvenement.BROUILLON) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Une categorie ne peut etre supprimee que si l'evenement est en brouillon");
@@ -101,6 +105,8 @@ public class CategorieBilletService {
 
         categorieBilletRepository.delete(categorie);
     }
+
+    // ---------- internal methods used by ReservationService / RemboursementService
     @Transactional
     public Map<Long, CategorieBillet> verrouiller(Collection<Long> ids, Long evenementId) {
         return categorieBilletRepository.findAllForUpdate(ids, evenementId).stream().collect(Collectors.toMap(CategorieBillet::getId, Function.identity()));
@@ -128,6 +134,11 @@ public class CategorieBilletService {
         categorie.setPlacesVendues(categorie.getPlacesVendues() + quantite);
     }
 
+    @Transactional
+    public void annulerVente(CategorieBillet categorie, int quantite) {
+        categorie.setPlacesVendues(Math.max(0, categorie.getPlacesVendues() - quantite));
+    }
+
     // ---------- helpers ----------
     private Evenement findEvenement(Long evenementId) {
         return evenementRepository.findById(evenementId).orElseThrow(() -> new ResourceNotFoundException("Evenement introuvable : " + evenementId));
@@ -135,6 +146,12 @@ public class CategorieBilletService {
 
     private CategorieBillet findCategorie(Long evenementId, Long categorieId) {
         return categorieBilletRepository.findByIdAndEvenementId(categorieId, evenementId).orElseThrow(() -> new ResourceNotFoundException("Categorie " + categorieId + " introuvable pour l'evenement " + evenementId));
+    }
+
+    private void verifierProprietaire(Evenement evenement, Long userId, boolean admin) {
+        if (!admin && !evenement.getOrganisateur().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Evenement introuvable : " + evenement.getId());
+        }
     }
 
     private void verifierModifiable(Evenement evenement) {
@@ -147,19 +164,5 @@ public class CategorieBilletService {
         if (totalBillets > evenement.getCapacite()) {
             throw new ValidationException("Le total des billets (" + totalBillets + ") depasse la capacite de l'evenement (" + evenement.getCapacite() + ")");
         }
-    }
-
-
-
-
-
-
-
-//    for remboursement
-
-    // المقعد الذي استُردّت تكلفته لا يظلّ محجوزاً؛ بل يمكن بيعه مجدداً
-    @Transactional
-    public void annulerVente(CategorieBillet categorie, int quantite) {
-        categorie.setPlacesVendues(Math.max(0, categorie.getPlacesVendues() - quantite));
     }
 }

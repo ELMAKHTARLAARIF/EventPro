@@ -1,6 +1,6 @@
 package com.eventpro.mapper;
 
-import com.eventpro.dto.CheckInResponseDTO;
+import com.eventpro.dto.egent.CheckInResponseDTO;
 import com.eventpro.entity.Billet;
 import com.eventpro.enums.ResultatControle;
 import org.mapstruct.Mapper;
@@ -18,7 +18,7 @@ public interface CheckInMapper {
     @Mapping(target = "evenementTitre", source = "billet.ligneReservation.reservation.evenement.titre")
     @Mapping(target = "porteur", source = "billet.ligneReservation.reservation.client.nom")
     @Mapping(target = "resultat", source = "resultat")
-    @Mapping(target = "dateScan", source = "dateScan")
+    @Mapping(target = "dateControle", source = "dateScan")
     @Mapping(target = "message", source = "message")
     CheckInResponseDTO toResponse(Billet billet, ResultatControle resultat, LocalDateTime dateScan, String message);
 }

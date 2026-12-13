@@ -14,8 +14,6 @@ public record ReservationRequestDTO(
 
         @NotNull(message = "L'evenement est obligatoire") Long evenementId,
 
-        // temporary: will come from the logged-in user once security is added
-        @NotNull(message = "Le client est obligatoire") Long clientId,
 
         @NotEmpty(message = "Une reservation doit contenir au moins une ligne") @Valid List<LigneReservationRequestDTO> lignes,
 

@@ -1,12 +1,14 @@
 package com.eventpro.controller;
 
-import com.eventpro.dto.CheckInResponseDTO;
 import com.eventpro.dto.egent.CheckInRequestDTO;
+import com.eventpro.dto.egent.CheckInResponseDTO;
 import com.eventpro.enums.ResultatControle;
+import com.eventpro.security.AppUserPrincipal;
 import com.eventpro.service.CheckInService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,11 +21,11 @@ public class CheckInController {
         this.checkInService = checkInService;
     }
 
-    // 200 = access granted, 409 = refused (already used or invalid)
     @PostMapping
-    public ResponseEntity<CheckInResponseDTO> scanner(@Valid @RequestBody CheckInRequestDTO dto) {
+    public ResponseEntity<CheckInResponseDTO> scanner(@Valid @RequestBody CheckInRequestDTO dto,
+                                                      @AuthenticationPrincipal AppUserPrincipal principal) {
 
-        CheckInResponseDTO resultat = checkInService.scanner(dto);
+        CheckInResponseDTO resultat = checkInService.scanner(dto, principal.getId(), principal.isAdmin());
 
         HttpStatus status = resultat.resultat() == ResultatControle.VALIDE ? HttpStatus.OK : HttpStatus.CONFLICT;
 

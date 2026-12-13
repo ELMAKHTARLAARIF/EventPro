@@ -35,9 +35,10 @@ public class PromotionService {
     }
 
     @Transactional
-    public PromotionResponseDTO create(Long evenementId, PromotionRequestDTO dto) {
+    public PromotionResponseDTO create(Long evenementId, PromotionRequestDTO dto, Long userId, boolean admin) {
 
         Evenement evenement = findEvenement(evenementId);
+        verifierProprietaire(evenement, userId, admin);
 
         if (evenement.getStatut() == StatutEvenement.ANNULE || evenement.getStatut() == StatutEvenement.TERMINE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Impossible d'ajouter une promotion a un evenement annule ou termine");
@@ -96,9 +97,10 @@ public class PromotionService {
     }
 
     @Transactional
-    public PromotionResponseDTO update(Long evenementId, Long promotionId, PromotionUpdateDTO dto) {
+    public PromotionResponseDTO update(Long evenementId, Long promotionId, PromotionUpdateDTO dto, Long userId, boolean admin) {
 
         Promotion promotion = findPromotion(evenementId, promotionId);
+        verifierProprietaire(promotion.getEvenement(), userId, admin);
 
         String code = dto.code().trim().toUpperCase();
 
@@ -119,16 +121,16 @@ public class PromotionService {
 
         checkFinDansEvenement(dto.dateFin(), promotion.getEvenement());
 
-        // all checks passed: now copy the new values into the managed entity
         promotionMapper.updateEntity(dto, promotion);
 
         return promotionMapper.toResponse(promotion);
     }
 
     @Transactional
-    public void delete(Long evenementId, Long promotionId) {
+    public void delete(Long evenementId, Long promotionId, Long userId, boolean admin) {
 
         Promotion promotion = findPromotion(evenementId, promotionId);
+        verifierProprietaire(promotion.getEvenement(), userId, admin);
 
         if (promotion.getNombreUtilisations() > 0 || !promotion.getReservations().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Impossible de supprimer: cette promotion est deja utilisee par des reservations. " + "Modifiez plutot sa date de fin pour la terminer.");
@@ -144,6 +146,12 @@ public class PromotionService {
 
     private Promotion findPromotion(Long evenementId, Long promotionId) {
         return promotionRepository.findByIdAndEvenementId(promotionId, evenementId).orElseThrow(() -> new ResourceNotFoundException("Promotion " + promotionId + " introuvable pour l'evenement " + evenementId));
+    }
+
+    private void verifierProprietaire(Evenement evenement, Long userId, boolean admin) {
+        if (!admin && !evenement.getOrganisateur().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Evenement introuvable : " + evenement.getId());
+        }
     }
 
     private void checkFinDansEvenement(LocalDate dateFinPromo, Evenement evenement) {

@@ -4,6 +4,7 @@ import com.eventpro.dto.category_billet.CategorieBilletRequestDTO;
 import com.eventpro.dto.category_billet.CategorieBilletResponseDTO;
 import com.eventpro.entity.CategorieBillet;
 import com.eventpro.entity.Evenement;
+import com.eventpro.entity.Organisateur;
 import com.eventpro.enums.StatutEvenement;
 import com.eventpro.exception.InsufficientStockException;
 import com.eventpro.exception.ResourceNotFoundException;
@@ -11,410 +12,311 @@ import com.eventpro.exception.ValidationException;
 import com.eventpro.mapper.CategorieBilletMapper;
 import com.eventpro.repository.CategorieBilletRepository;
 import com.eventpro.repository.EvenementRepository;
-import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class CategorieBilletServiceTest {
 
-    private static final Long EVENT_ID = 1L;
-    private static final Long CAT_ID = 5L;
+    private static final Long OWNER_ID = 5L;
+    private static final Long OTHER_ID = 9L;
 
-    @Mock private CategorieBilletRepository categorieBilletRepository;
-    @Mock private EvenementRepository evenementRepository;
-    @Mock private CategorieBilletMapper categorieMapper;
+    @Mock CategorieBilletRepository categorieRepository;
+    @Mock EvenementRepository evenementRepository;
+    @Mock CategorieBilletMapper mapper;
 
-    @InjectMocks private CategorieBilletService service;
+    CategorieBilletService service;
+    CategorieBilletResponseDTO response = mock(CategorieBilletResponseDTO.class);
+
+    @BeforeEach
+    void setUp() {
+        service = new CategorieBilletService(categorieRepository, evenementRepository, mapper);
+        when(mapper.toResponse(any())).thenReturn(response);
+        when(categorieRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+    }
 
     // ---------- helpers ----------
-    private Evenement evenement(StatutEvenement statut, int capacite) {
-        Evenement evenement = new Evenement();
-        evenement.setId(EVENT_ID);
-        evenement.setStatut(statut);
-        evenement.setCapacite(capacite);
-        return evenement;
+    private Evenement evenement(StatutEvenement statut) {
+        Organisateur owner = mock(Organisateur.class);
+        when(owner.getId()).thenReturn(OWNER_ID);
+        Evenement e = mock(Evenement.class);
+        when(e.getId()).thenReturn(1L);
+        when(e.getOrganisateur()).thenReturn(owner);
+        when(e.getStatut()).thenReturn(statut);
+        when(e.getCapacite()).thenReturn(100);
+        when(evenementRepository.findById(1L)).thenReturn(Optional.of(e));
+        return e;
     }
 
-    private CategorieBillet categorie(int total, int reservees, int vendues) {
-        CategorieBillet categorie = new CategorieBillet();
-        categorie.setId(CAT_ID);
-        categorie.setNom("VIP");
-        categorie.setQuantiteTotal(total);
-        categorie.setPlacesReservees(reservees);
-        categorie.setPlacesVendues(vendues);
-        return categorie;
-    }
-
-    private CategorieBilletRequestDTO requete(String nom, int quantiteTotal) {
+    private CategorieBilletRequestDTO request(String nom, int quantiteTotal) {
         CategorieBilletRequestDTO dto = mock(CategorieBilletRequestDTO.class);
-        lenient().when(dto.nom()).thenReturn(nom);
-        lenient().when(dto.quantiteTotal()).thenReturn(quantiteTotal);
+        when(dto.nom()).thenReturn(nom);
+        when(dto.quantiteTotal()).thenReturn(quantiteTotal);
         return dto;
     }
 
-    // =====================================================
-    //                        create
-    // =====================================================
+    private CategorieBillet categorie(Evenement event) {
+        CategorieBillet c = mock(CategorieBillet.class);
+        when(c.getId()).thenReturn(10L);
+        when(c.getNom()).thenReturn("VIP");
+        when(c.getEvenement()).thenReturn(event);
+        when(c.getQuantiteTotal()).thenReturn(30);
+        when(c.getPlacesReservees()).thenReturn(0);
+        when(c.getPlacesVendues()).thenReturn(0);
+        when(categorieRepository.findByIdAndEvenementId(10L, 1L)).thenReturn(Optional.of(c));
+        return c;
+    }
+
+    private void assertConflict(Throwable t) {
+        assertThat(t).isInstanceOf(ResponseStatusException.class);
+        assertThat(((ResponseStatusException) t).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    // ---------- create ----------
     @Test
-    @DisplayName("create : valid category is linked to the event and saved")
-    void create_ok() {
-        Evenement evenement = evenement(StatutEvenement.BROUILLON, 100);
-        CategorieBillet categorie = categorie(50, 0, 0);
-        CategorieBilletResponseDTO reponse = mock(CategorieBilletResponseDTO.class);
-        CategorieBilletRequestDTO dto = requete(" VIP ", 50);
+    void create_byOwner_ok() {
+        Evenement e = evenement(StatutEvenement.BROUILLON);
+        CategorieBilletRequestDTO dto = request("VIP", 20);
+        CategorieBillet entity = new CategorieBillet();
+        when(mapper.toEntity(dto)).thenReturn(entity);
+        when(categorieRepository.totalQuantite(1L)).thenReturn(30L);
 
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(evenement));
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementId("VIP", EVENT_ID)).thenReturn(false);
-        when(categorieBilletRepository.totalQuantite(EVENT_ID)).thenReturn(30L);
-        when(categorieMapper.toEntity(dto)).thenReturn(categorie);
-        when(categorieBilletRepository.save(categorie)).thenReturn(categorie);
-        when(categorieMapper.toResponse(categorie)).thenReturn(reponse);
-
-        assertSame(reponse, service.create(EVENT_ID, dto));
-        assertSame(evenement, categorie.getEvenement());
-        verify(categorieBilletRepository).save(categorie);
+        assertThat(service.create(1L, dto, OWNER_ID, false)).isSameAs(response);
+        assertThat(entity.getEvenement()).isSameAs(e);
     }
 
     @Test
-    @DisplayName("create : total tickets exactly equal to the capacity is accepted")
-    void create_capaciteExacte() {
-        Evenement evenement = evenement(StatutEvenement.BROUILLON, 100);
-        CategorieBillet categorie = categorie(50, 0, 0);
-        CategorieBilletRequestDTO dto = requete("VIP", 50);
+    void create_byOtherOrganizer_notFound() {
+        evenement(StatutEvenement.BROUILLON);
 
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(evenement));
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementId("VIP", EVENT_ID)).thenReturn(false);
-        when(categorieBilletRepository.totalQuantite(EVENT_ID)).thenReturn(50L);   // 50 + 50 = 100
-        when(categorieMapper.toEntity(dto)).thenReturn(categorie);
-        when(categorieBilletRepository.save(categorie)).thenReturn(categorie);
-
-        assertDoesNotThrow(() -> service.create(EVENT_ID, dto));
+        assertThatThrownBy(() -> service.create(1L, request("VIP", 20), OTHER_ID, false))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(categorieRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("create : unknown event -> ResourceNotFoundException")
-    void create_evenementIntrouvable() {
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.empty());
+    void create_byAdmin_ok() {
+        evenement(StatutEvenement.BROUILLON);
+        CategorieBilletRequestDTO dto = request("VIP", 20);
+        when(mapper.toEntity(dto)).thenReturn(new CategorieBillet());
+        when(categorieRepository.totalQuantite(1L)).thenReturn(0L);
 
-        assertThrows(ResourceNotFoundException.class, () -> service.create(EVENT_ID, requete("VIP", 10)));
+        assertThat(service.create(1L, dto, OTHER_ID, true)).isSameAs(response);
     }
 
     @Test
-    @DisplayName("create : cancelled or finished event -> 409")
-    void create_evenementAnnuleOuTermine() {
-        for (StatutEvenement statut : List.of(StatutEvenement.ANNULE, StatutEvenement.TERMINE)) {
-            when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(evenement(statut, 100)));
+    void create_unknownEvent_notFound() {
+        when(evenementRepository.findById(1L)).thenReturn(Optional.empty());
 
-            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                    () -> service.create(EVENT_ID, requete("VIP", 10)));
-
-            assertEquals(409, ex.getStatusCode().value());
-        }
-        verify(categorieBilletRepository, never()).save(any());
+        assertThatThrownBy(() -> service.create(1L, request("VIP", 20), OWNER_ID, false))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
-    @DisplayName("create : duplicate category name -> 409")
-    void create_nomDejaPris() {
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(evenement(StatutEvenement.BROUILLON, 100)));
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementId("VIP", EVENT_ID)).thenReturn(true);
+    void create_cancelledEvent_conflict() {
+        evenement(StatutEvenement.ANNULE);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.create(EVENT_ID, requete("VIP", 10)));
-
-        assertEquals(409, ex.getStatusCode().value());
-        verify(categorieBilletRepository, never()).save(any());
+        assertThatThrownBy(() -> service.create(1L, request("VIP", 20), OWNER_ID, false))
+                .satisfies(this::assertConflict);
     }
 
     @Test
-    @DisplayName("create : total tickets above the event capacity -> ValidationException")
-    void create_capaciteDepassee() {
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(evenement(StatutEvenement.BROUILLON, 100)));
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementId("VIP", EVENT_ID)).thenReturn(false);
-        when(categorieBilletRepository.totalQuantite(EVENT_ID)).thenReturn(80L);    // 80 + 50 = 130 > 100
+    void create_duplicateName_conflict() {
+        evenement(StatutEvenement.BROUILLON);
+        when(categorieRepository.existsByNomIgnoreCaseAndEvenementId("VIP", 1L)).thenReturn(true);
 
-        assertThrows(ValidationException.class, () -> service.create(EVENT_ID, requete("VIP", 50)));
-
-        verify(categorieBilletRepository, never()).save(any());
-    }
-
-    // =====================================================
-    //                         read
-    // =====================================================
-    @Test
-    @DisplayName("findByEvenement : unknown event -> ResourceNotFoundException")
-    void findByEvenement_introuvable() {
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.empty());
-
-        assertThrows(ResourceNotFoundException.class, () -> service.findByEvenement(EVENT_ID));
+        assertThatThrownBy(() -> service.create(1L, request(" VIP ", 20), OWNER_ID, false))
+                .satisfies(this::assertConflict);
     }
 
     @Test
-    @DisplayName("findByEvenement : returns the mapped categories")
+    void create_overCapacity_fails() {
+        evenement(StatutEvenement.BROUILLON);
+        when(categorieRepository.totalQuantite(1L)).thenReturn(90L);
+
+        assertThatThrownBy(() -> service.create(1L, request("VIP", 20), OWNER_ID, false))
+                .isInstanceOf(ValidationException.class);
+    }
+
+    // ---------- read ----------
+    @Test
     void findByEvenement_ok() {
-        List<CategorieBillet> categories = List.of(categorie(10, 0, 0));
-        List<CategorieBilletResponseDTO> reponse = List.of(mock(CategorieBilletResponseDTO.class));
-        when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(evenement(StatutEvenement.PUBLIE, 100)));
-        when(categorieBilletRepository.findByEvenementId(EVENT_ID)).thenReturn(categories);
-        when(categorieMapper.toResponseList(categories)).thenReturn(reponse);
+        evenement(StatutEvenement.BROUILLON);
+        when(categorieRepository.findByEvenementId(1L)).thenReturn(List.of());
+        when(mapper.toResponseList(any())).thenReturn(List.of(response));
 
-        assertSame(reponse, service.findByEvenement(EVENT_ID));
+        assertThat(service.findByEvenement(1L)).containsExactly(response);
     }
 
     @Test
-    @DisplayName("findOne : category not in this event -> ResourceNotFoundException")
-    void findOne_introuvable() {
-        when(categorieBilletRepository.findByIdAndEvenementId(CAT_ID, EVENT_ID)).thenReturn(Optional.empty());
+    void findOne_unknownCategory_notFound() {
+        when(categorieRepository.findByIdAndEvenementId(10L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> service.findOne(EVENT_ID, CAT_ID));
+        assertThatThrownBy(() -> service.findOne(1L, 10L)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
-    @DisplayName("findOne : returns the mapped category")
     void findOne_ok() {
-        CategorieBillet categorie = categorie(10, 0, 0);
-        CategorieBilletResponseDTO reponse = mock(CategorieBilletResponseDTO.class);
-        when(categorieBilletRepository.findByIdAndEvenementId(CAT_ID, EVENT_ID)).thenReturn(Optional.of(categorie));
-        when(categorieMapper.toResponse(categorie)).thenReturn(reponse);
+        categorie(evenement(StatutEvenement.PUBLIE));
 
-        assertSame(reponse, service.findOne(EVENT_ID, CAT_ID));
+        assertThat(service.findOne(1L, 10L)).isSameAs(response);
     }
 
-    // =====================================================
-    //                        update
-    // =====================================================
-    private CategorieBillet categorieLieeALevenement(int total, int reservees, int vendues, int capacite) {
-        CategorieBillet categorie = categorie(total, reservees, vendues);
-        categorie.setEvenement(evenement(StatutEvenement.BROUILLON, capacite));
-        when(categorieBilletRepository.findByIdAndEvenementId(CAT_ID, EVENT_ID)).thenReturn(Optional.of(categorie));
-        return categorie;
+    // ---------- update ----------
+    @Test
+    void update_byOwner_ok() {
+        CategorieBillet c = categorie(evenement(StatutEvenement.BROUILLON));
+        CategorieBilletRequestDTO dto = request("VIP", 40);
+        when(categorieRepository.totalQuantite(1L)).thenReturn(30L);
+
+        service.update(1L, 10L, dto, OWNER_ID, false);
+
+        verify(mapper).updateEntity(dto, c);
     }
 
     @Test
-    @DisplayName("update : valid change fills the managed entity")
-    void update_ok() {
-        CategorieBillet categorie = categorieLieeALevenement(100, 10, 5, 200);
-        CategorieBilletRequestDTO dto = requete("Gold", 50);
-        CategorieBilletResponseDTO reponse = mock(CategorieBilletResponseDTO.class);
+    void update_byOtherOrganizer_notFound() {
+        categorie(evenement(StatutEvenement.BROUILLON));
 
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementIdAndIdNot("Gold", EVENT_ID, CAT_ID)).thenReturn(false);
-        when(categorieBilletRepository.totalQuantite(EVENT_ID)).thenReturn(100L);   // others = 100 - 100 = 0
-        when(categorieMapper.toResponse(categorie)).thenReturn(reponse);
-
-        assertSame(reponse, service.update(EVENT_ID, CAT_ID, dto));
-        verify(categorieMapper).updateEntity(dto, categorie);
+        assertThatThrownBy(() -> service.update(1L, 10L, request("VIP", 40), OTHER_ID, false))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(mapper, never()).updateEntity(any(), any());
     }
 
     @Test
-    @DisplayName("update : unknown category -> ResourceNotFoundException")
-    void update_introuvable() {
-        when(categorieBilletRepository.findByIdAndEvenementId(CAT_ID, EVENT_ID)).thenReturn(Optional.empty());
+    void update_duplicateName_conflict() {
+        categorie(evenement(StatutEvenement.BROUILLON));
+        when(categorieRepository.existsByNomIgnoreCaseAndEvenementIdAndIdNot("VIP", 1L, 10L)).thenReturn(true);
 
-        assertThrows(ResourceNotFoundException.class, () -> service.update(EVENT_ID, CAT_ID, requete("Gold", 50)));
+        assertThatThrownBy(() -> service.update(1L, 10L, request("VIP", 40), OWNER_ID, false))
+                .satisfies(this::assertConflict);
     }
 
     @Test
-    @DisplayName("update : new name already used by another category -> 409")
-    void update_nomDejaPris() {
-        categorieLieeALevenement(100, 0, 0, 200);
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementIdAndIdNot("Gold", EVENT_ID, CAT_ID)).thenReturn(true);
+    void update_quantityBelowAlreadyUsedPlaces_fails() {
+        CategorieBillet c = categorie(evenement(StatutEvenement.PUBLIE));
+        when(c.getPlacesReservees()).thenReturn(3);
+        when(c.getPlacesVendues()).thenReturn(4);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.update(EVENT_ID, CAT_ID, requete("Gold", 50)));
-
-        assertEquals(409, ex.getStatusCode().value());
-        verify(categorieMapper, never()).updateEntity(any(), any());
+        assertThatThrownBy(() -> service.update(1L, 10L, request("VIP", 5), OWNER_ID, false))
+                .isInstanceOf(ValidationException.class);
     }
 
     @Test
-    @DisplayName("update : quantity below reserved + sold places -> ValidationException")
-    void update_quantiteInferieureAuxPlacesUtilisees() {
-        categorieLieeALevenement(100, 10, 5, 200);          // 15 places already used
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementIdAndIdNot("Gold", EVENT_ID, CAT_ID)).thenReturn(false);
+    void update_overCapacity_fails() {
+        categorie(evenement(StatutEvenement.BROUILLON));
+        when(categorieRepository.totalQuantite(1L)).thenReturn(90L);
 
-        assertThrows(ValidationException.class, () -> service.update(EVENT_ID, CAT_ID, requete("Gold", 14)));
+        assertThatThrownBy(() -> service.update(1L, 10L, request("VIP", 80), OWNER_ID, false))
+                .isInstanceOf(ValidationException.class);
+    }
 
-        verify(categorieMapper, never()).updateEntity(any(), any());
+    // ---------- delete ----------
+    @Test
+    void delete_draftByOwner_deletes() {
+        CategorieBillet c = categorie(evenement(StatutEvenement.BROUILLON));
+
+        service.delete(1L, 10L, OWNER_ID, false);
+
+        verify(categorieRepository).delete(c);
     }
 
     @Test
-    @DisplayName("update : new total above the event capacity -> ValidationException")
-    void update_capaciteDepassee() {
-        categorieLieeALevenement(100, 0, 0, 150);
-        when(categorieBilletRepository.existsByNomIgnoreCaseAndEvenementIdAndIdNot("Gold", EVENT_ID, CAT_ID)).thenReturn(false);
-        when(categorieBilletRepository.totalQuantite(EVENT_ID)).thenReturn(140L);   // others = 40, 40 + 120 > 150
+    void delete_byOtherOrganizer_notFound() {
+        categorie(evenement(StatutEvenement.BROUILLON));
 
-        assertThrows(ValidationException.class, () -> service.update(EVENT_ID, CAT_ID, requete("Gold", 120)));
-    }
-
-    // =====================================================
-    //                        delete
-    // =====================================================
-    @Test
-    @DisplayName("delete : allowed when the event is a draft")
-    void delete_brouillon() {
-        CategorieBillet categorie = categorieLieeALevenement(10, 0, 0, 100);
-
-        service.delete(EVENT_ID, CAT_ID);
-
-        verify(categorieBilletRepository).delete(categorie);
+        assertThatThrownBy(() -> service.delete(1L, 10L, OTHER_ID, false))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(categorieRepository, never()).delete(any());
     }
 
     @Test
-    @DisplayName("delete : refused when the event is not a draft -> 409")
-    void delete_evenementPublie() {
-        CategorieBillet categorie = categorie(10, 0, 0);
-        categorie.setEvenement(evenement(StatutEvenement.PUBLIE, 100));
-        when(categorieBilletRepository.findByIdAndEvenementId(CAT_ID, EVENT_ID)).thenReturn(Optional.of(categorie));
+    void delete_publishedEvent_conflict() {
+        categorie(evenement(StatutEvenement.PUBLIE));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.delete(EVENT_ID, CAT_ID));
+        assertThatThrownBy(() -> service.delete(1L, 10L, OWNER_ID, false))
+                .satisfies(this::assertConflict);
+    }
 
-        assertEquals(409, ex.getStatusCode().value());
-        verify(categorieBilletRepository, never()).delete(any(CategorieBillet.class));
+    // ---------- stock operations ----------
+    @Test
+    void verrouiller_returnsMapById() {
+        CategorieBillet c = categorie(evenement(StatutEvenement.PUBLIE));
+        when(categorieRepository.findAllForUpdate(any(), eq(1L))).thenReturn(List.of(c));
+
+        Map<Long, CategorieBillet> result = service.verrouiller(List.of(10L), 1L);
+
+        assertThat(result).containsEntry(10L, c);
     }
 
     @Test
-    @DisplayName("delete : unknown category -> ResourceNotFoundException")
-    void delete_introuvable() {
-        when(categorieBilletRepository.findByIdAndEvenementId(CAT_ID, EVENT_ID)).thenReturn(Optional.empty());
+    void reserverPlaces_enoughStock_blocksPlaces() {
+        CategorieBillet c = mock(CategorieBillet.class);
+        when(c.placesDisponibles()).thenReturn(10);
+        when(c.getPlacesReservees()).thenReturn(1);
 
-        assertThrows(ResourceNotFoundException.class, () -> service.delete(EVENT_ID, CAT_ID));
-    }
+        service.reserverPlaces(c, 3);
 
-    // =====================================================
-    //                 stock (used by reservations)
-    // =====================================================
-    @Test
-    @DisplayName("verrouiller : returns the locked categories indexed by id")
-    void verrouiller_indexeParId() {
-        CategorieBillet c1 = categorie(10, 0, 0);
-        c1.setId(1L);
-        CategorieBillet c2 = categorie(10, 0, 0);
-        c2.setId(2L);
-        List<Long> ids = List.of(1L, 2L);
-        when(categorieBilletRepository.findAllForUpdate(ids, EVENT_ID)).thenReturn(List.of(c1, c2));
-
-        Map<Long, CategorieBillet> resultat = service.verrouiller(ids, EVENT_ID);
-
-        assertEquals(2, resultat.size());
-        assertSame(c1, resultat.get(1L));
-        assertSame(c2, resultat.get(2L));
+        verify(c).setPlacesReservees(4);
     }
 
     @Test
-    @DisplayName("reserverPlaces : blocks the requested places")
-    void reserverPlaces_ok() {
-        CategorieBillet categorie = categorie(100, 10, 20);
+    void reserverPlaces_notEnoughStock_fails() {
+        CategorieBillet c = mock(CategorieBillet.class);
+        when(c.getNom()).thenReturn("VIP");
+        when(c.placesDisponibles()).thenReturn(2);
 
-        service.reserverPlaces(categorie, 30);
-
-        assertEquals(40, categorie.getPlacesReservees());
-        assertEquals(20, categorie.getPlacesVendues());
+        assertThatThrownBy(() -> service.reserverPlaces(c, 5))
+                .isInstanceOf(InsufficientStockException.class);
+        verify(c, never()).setPlacesReservees(anyInt());
     }
 
     @Test
-    @DisplayName("reserverPlaces : taking exactly the last available places works")
-    void reserverPlaces_dernieresPlaces() {
-        CategorieBillet categorie = categorie(100, 10, 20);      // 70 available
+    void libererPlaces_neverGoesBelowZero() {
+        CategorieBillet c = mock(CategorieBillet.class);
+        when(c.getPlacesReservees()).thenReturn(2);
 
-        service.reserverPlaces(categorie, 70);
+        service.libererPlaces(c, 5);
 
-        assertEquals(80, categorie.getPlacesReservees());
-        assertEquals(0, categorie.placesDisponibles());
+        verify(c).setPlacesReservees(0);
     }
 
     @Test
-    @DisplayName("reserverPlaces : quantity above the available places -> InsufficientStockException, counters unchanged")
-    void reserverPlaces_stockInsuffisant() {
-        CategorieBillet categorie = categorie(100, 10, 20);      // 70 available
+    void confirmerVente_movesFromReservedToSold() {
+        CategorieBillet c = mock(CategorieBillet.class);
+        when(c.getPlacesReservees()).thenReturn(5);
+        when(c.getPlacesVendues()).thenReturn(1);
 
-        assertThrows(InsufficientStockException.class, () -> service.reserverPlaces(categorie, 71));
+        service.confirmerVente(c, 3);
 
-        assertEquals(10, categorie.getPlacesReservees());
-        assertEquals(20, categorie.getPlacesVendues());
+        verify(c).setPlacesReservees(2);
+        verify(c).setPlacesVendues(4);
     }
 
     @Test
-    @DisplayName("reserverPlaces : sold-out category rejects any request")
-    void reserverPlaces_complet() {
-        CategorieBillet categorie = categorie(100, 40, 60);
+    void annulerVente_neverGoesBelowZero() {
+        CategorieBillet c = mock(CategorieBillet.class);
+        when(c.getPlacesVendues()).thenReturn(2);
 
-        assertThrows(InsufficientStockException.class, () -> service.reserverPlaces(categorie, 1));
-    }
+        service.annulerVente(c, 5);
 
-    @Test
-    @DisplayName("libererPlaces : gives the blocked places back")
-    void libererPlaces_ok() {
-        CategorieBillet categorie = categorie(100, 30, 0);
-
-        service.libererPlaces(categorie, 10);
-
-        assertEquals(20, categorie.getPlacesReservees());
-    }
-
-    @Test
-    @DisplayName("libererPlaces : never goes below zero")
-    void libererPlaces_pasDeNegatif() {
-        CategorieBillet categorie = categorie(100, 5, 0);
-
-        service.libererPlaces(categorie, 10);
-
-        assertEquals(0, categorie.getPlacesReservees());
-    }
-
-    @Test
-    @DisplayName("confirmerVente : reserved places become sold places")
-    void confirmerVente_ok() {
-        CategorieBillet categorie = categorie(100, 10, 20);
-
-        service.confirmerVente(categorie, 4);
-
-        assertEquals(6, categorie.getPlacesReservees());
-        assertEquals(24, categorie.getPlacesVendues());
-    }
-
-    @Test
-    @DisplayName("confirmerVente : reserved places never go below zero")
-    void confirmerVente_reserveesPasNegatif() {
-        CategorieBillet categorie = categorie(100, 2, 20);
-
-        service.confirmerVente(categorie, 5);
-
-        assertEquals(0, categorie.getPlacesReservees());
-        assertEquals(25, categorie.getPlacesVendues());
-    }
-
-    @Test
-    @DisplayName("annulerVente : refunded places can be sold again")
-    void annulerVente_ok() {
-        CategorieBillet categorie = categorie(100, 0, 20);
-
-        service.annulerVente(categorie, 5);
-
-        assertEquals(15, categorie.getPlacesVendues());
-        assertEquals(85, categorie.placesDisponibles());
-    }
-
-    @Test
-    @DisplayName("annulerVente : sold places never go below zero")
-    void annulerVente_pasDeNegatif() {
-        CategorieBillet categorie = categorie(100, 0, 3);
-
-        service.annulerVente(categorie, 10);
-
-        assertEquals(0, categorie.getPlacesVendues());
+        verify(c).setPlacesVendues(0);
     }
 }

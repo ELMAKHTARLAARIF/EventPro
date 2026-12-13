@@ -1,20 +1,29 @@
-package com.eventpro.dto;
+package com.eventpro.dto.egent;
 
 import com.eventpro.enums.ResultatControle;
 import com.eventpro.enums.StatutBillet;
-import lombok.Builder;
 
 import java.time.LocalDateTime;
 
-@Builder
 public record CheckInResponseDTO(
+
         String code,
-        ResultatControle resultat,       // VALIDE, DEJA_UTILISE or INVALIDE
-        String message,
+
         StatutBillet statutBillet,
-        LocalDateTime dateScan,          // null for a simple verification
+
         String categorieNom,
+
         Long evenementId,
+
         String evenementTitre,
-        String porteur
-) {}
+
+        String porteur,
+
+        ResultatControle resultat,
+
+        LocalDateTime dateControle,
+
+        String message
+
+) {
+}

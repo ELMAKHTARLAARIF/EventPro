@@ -14,8 +14,6 @@ import com.eventpro.repository.EvenementRepository;
 import com.eventpro.repository.OrganisateurRepository;
 import com.eventpro.repository.PromotionRepository;
 import com.eventpro.repository.UserRepository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,7 +32,6 @@ public class EventService {
     private final EventMapper eventMapper;
     private final RemboursementService remboursementService;
 
-
     public EventService(EvenementRepository evenementRepository, OrganisateurRepository organisateurRepository, PromotionRepository promotionRepository, EventMapper eventMapper, RemboursementService remboursementService, UserRepository userRepository) {
         this.evenementRepository = evenementRepository;
         this.organisateurRepository = organisateurRepository;
@@ -44,13 +41,14 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponseDTO create(EventRequestDTO dto) {
+    public EventResponseDTO create(EventRequestDTO dto, Long userId, boolean admin) {
 
-        if (dto.organisateurId() == null) {
+        Long organisateurId = admin ? dto.organisateurId() : userId;
+        if (organisateurId == null) {
             throw new ValidationException("L'organisateur est obligatoire");
         }
 
-        Organisateur organisateur = organisateurRepository.findById(dto.organisateurId()).orElseThrow(() -> new ResourceNotFoundException("Organisateur introuvable : " + dto.organisateurId()));
+        Organisateur organisateur = organisateurRepository.findById(organisateurId).orElseThrow(() -> new ResourceNotFoundException("Organisateur introuvable : " + organisateurId));
 
         if (dto.dateDebut().isBefore(LocalDateTime.now())) {
             throw new ValidationException("La date de debut doit etre dans le futur");
@@ -97,9 +95,10 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponseDTO update(Long id, EventRequestDTO dto) {
+    public EventResponseDTO update(Long id, EventRequestDTO dto, Long userId, boolean admin) {
 
         Evenement evenement = findEvenement(id);
+        verifierProprietaire(evenement, userId, admin);
         verifierModifiable(evenement);
 
         int totalCategories = totalBillets(evenement);
@@ -114,9 +113,10 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponseDTO publier(Long id) {
+    public EventResponseDTO publier(Long id, Long userId, boolean admin) {
 
         Evenement evenement = findEvenement(id);
+        verifierProprietaire(evenement, userId, admin);
 
         if (evenement.getStatut() != StatutEvenement.BROUILLON) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Seul un evenement en brouillon peut etre publie");
@@ -140,9 +140,10 @@ public class EventService {
     }
 
     @Transactional
-    public EventResponseDTO annuler(Long id) {
+    public EventResponseDTO annuler(Long id, Long userId, boolean admin) {
 
         Evenement evenement = findEvenement(id);
+        verifierProprietaire(evenement, userId, admin);
 
         if (evenement.getStatut() == StatutEvenement.ANNULE || evenement.getStatut() == StatutEvenement.TERMINE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cet evenement est deja annule ou termine");
@@ -154,9 +155,10 @@ public class EventService {
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, Long userId, boolean admin) {
 
         Evenement evenement = findEvenement(id);
+        verifierProprietaire(evenement, userId, admin);
 
         if (evenement.getStatut() != StatutEvenement.BROUILLON) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Seul un evenement en brouillon peut etre supprime. " + "Pour un evenement publie, utilisez l'annulation.");
@@ -169,6 +171,13 @@ public class EventService {
     // ---------- helpers ----------
     private Evenement findEvenement(Long id) {
         return evenementRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Evenement introuvable : " + id));
+    }
+
+    /** An organizer can only touch his own events. ADMIN can touch any. Others see a 404. */
+    private void verifierProprietaire(Evenement evenement, Long userId, boolean admin) {
+        if (!admin && !evenement.getOrganisateur().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Evenement introuvable : " + evenement.getId());
+        }
     }
 
     private void verifierModifiable(Evenement evenement) {

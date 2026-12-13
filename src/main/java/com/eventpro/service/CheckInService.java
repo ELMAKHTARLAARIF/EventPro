@@ -1,6 +1,6 @@
 package com.eventpro.service;
 
-import com.eventpro.dto.CheckInResponseDTO;
+import com.eventpro.dto.egent.CheckInResponseDTO;
 import com.eventpro.dto.egent.CheckInRequestDTO;
 import com.eventpro.entity.AgentControle;
 import com.eventpro.entity.Billet;
@@ -28,15 +28,15 @@ public class CheckInService {
     }
 
     @Transactional
-    public CheckInResponseDTO scanner(CheckInRequestDTO dto) {
+    public CheckInResponseDTO scanner(CheckInRequestDTO dto, Long userId, boolean admin) {
 
-        // only an active agent can scan (the person standing at the entrance of the event)
-        AgentControle agent = agentRepository.findById(dto.agentId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Agent introuvable : " + dto.agentId()));
-        if (!agent.isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte est desactive");
+        if (!admin) {
+            AgentControle agent = agentRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Acces refuse"));
+            if (!agent.isEnabled()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte est desactive");
+            }
         }
 
-        // locked: a second agent scanning the same code waits for this transaction
         Billet billet = billetRepository.findByCodeForUpdate(normaliser(dto.code())).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Billet introuvable : " + dto.code()));
 
         Long evenementDuBillet = billet.getLigneReservation().getReservation().getEvenement().getId();
@@ -58,11 +58,9 @@ public class CheckInService {
             message = "Billet invalide (annule ou rembourse)";
         }
 
-        // dateControle was set by controler() when the scan is accepted
         return checkInMapper.toResponse(billet, resultat, billet.getDateControle(), message);
     }
 
-    // ---------- the agent only checks, nothing is composted ----------
     @Transactional(readOnly = true)
     public CheckInResponseDTO verifier(String code) {
 

@@ -50,18 +50,21 @@ public class TicketService {
     private String genererCode() {
         return "TKT-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
     }
-    @Transactional(readOnly = true)
-    public List<TicketResponseDTO> findByReservation(Long reservationId) {
 
-        if (!reservationRepository.existsById(reservationId)) {
+    @Transactional(readOnly = true)
+    public List<TicketResponseDTO> findByReservation(Long reservationId, Long userId, boolean admin) {
+
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
+
+        if (!admin && !reservation.getClient().getId().equals(userId)) {
             throw new ResourceNotFoundException("Reservation introuvable : " + reservationId);
         }
 
         return ticketMapper.toResponseList(billetRepository.findByLigneReservationReservationIdOrderById(reservationId));
     }
 
-    // for remboursement
-    // every ticket of the reservation becomes invalid
+    // for remboursement: every ticket of the reservation becomes invalid
     @Transactional
     public void annulerBillets(Reservation reservation) {
         for (LigneReservation ligne : reservation.getLignes()) {

@@ -2,9 +2,11 @@ package com.eventpro.controller;
 
 import com.eventpro.dto.remboursement.RemboursementRequestDTO;
 import com.eventpro.dto.remboursement.RemboursementResponseDTO;
+import com.eventpro.security.AppUserPrincipal;
 import com.eventpro.service.RemboursementService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,14 +22,12 @@ public class RemboursementController {
     }
 
     @PostMapping
-    public ResponseEntity<RemboursementResponseDTO> demander(@PathVariable Long reservationId, @Valid @RequestBody RemboursementRequestDTO dto) {
-
-        return ResponseEntity.status(201).body(remboursementService.demander(reservationId, dto));
+    public ResponseEntity<RemboursementResponseDTO> demander(@PathVariable Long reservationId, @Valid @RequestBody RemboursementRequestDTO dto, @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.status(201).body(remboursementService.demander(reservationId, dto, principal.getId(), principal.isAdmin()));
     }
 
     @GetMapping
-    public ResponseEntity<List<RemboursementResponseDTO>> findByReservation(@PathVariable Long reservationId) {
-
-        return ResponseEntity.ok(remboursementService.findByReservation(reservationId));
+    public ResponseEntity<List<RemboursementResponseDTO>> findByReservation(@PathVariable Long reservationId, @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(remboursementService.findByReservation(reservationId, principal.getId(), principal.isAdmin()));
     }
 }

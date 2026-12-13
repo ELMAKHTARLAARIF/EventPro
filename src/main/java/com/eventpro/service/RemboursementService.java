@@ -39,9 +39,11 @@ public class RemboursementService {
     }
 
     @Transactional
-    public RemboursementResponseDTO demander(Long reservationId, RemboursementRequestDTO dto) {
+    public RemboursementResponseDTO demander(Long reservationId, RemboursementRequestDTO dto, Long userId, boolean admin) {
 
         Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
+
+        verifierProprietaire(reservation, userId, admin);
 
         if (reservation.getStatut() != StatutReservation.CONFIRMEE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Seule une reservation payee et confirmee peut etre remboursee");
@@ -85,15 +87,14 @@ public class RemboursementService {
     }
 
     @Transactional(readOnly = true)
-    public List<RemboursementResponseDTO> findByReservation(Long reservationId) {
+    public List<RemboursementResponseDTO> findByReservation(Long reservationId, Long userId, boolean admin) {
 
-        if (!reservationRepository.existsById(reservationId)) {
-            throw new ResourceNotFoundException("Reservation introuvable : " + reservationId);
-        }
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
+        verifierProprietaire(reservation, userId, admin);
 
         return remboursementMapper.toResponseList(remboursementRepository.findByPaiementReservationIdOrderByDateDemandeDesc(reservationId));
     }
-
 
     // places sellable again, tickets cancelled, reservation refunded, refund approved
     private void appliquer(Reservation reservation, Remboursement remboursement) {
@@ -117,5 +118,11 @@ public class RemboursementService {
         remboursement.setMotif(motif);
         remboursement.setDateDemande(LocalDateTime.now());
         return remboursement;
+    }
+
+    private void verifierProprietaire(Reservation reservation, Long userId, boolean admin) {
+        if (!admin && !reservation.getClient().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Reservation introuvable : " + reservation.getId());
+        }
     }
 }

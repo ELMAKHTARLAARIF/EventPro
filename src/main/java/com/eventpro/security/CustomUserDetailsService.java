@@ -18,7 +18,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         return userRepository.findByEmailIgnoreCase(email)
-                .map(UserPrincipal::from)
+                .map(AppUserPrincipal::from)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 }

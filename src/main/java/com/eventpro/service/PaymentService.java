@@ -33,7 +33,7 @@ public class PaymentService {
         paiement.setReference("PAY-" + Year.now().getValue() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         paiement.setMontant(reservation.getMontantTotal());
         paiement.setDatePaiement(LocalDateTime.now());
-        paiement.setCleIdempotence("ABCDEFG");
+        paiement.setCleIdempotence("ABCDEFG");   // WARNING: same value for every payment, see notes
         paiement.setStatut(StatutPaiement.REUSSI);
         paiement.setReservation(reservation);
 
@@ -43,12 +43,22 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
-    public PaymentResponseDTO findByReservation(Long reservationId) {
-        return paiementRepository.findByReservationId(reservationId).map(paymentMapper::toResponse).orElseThrow(() -> new ResourceNotFoundException("Aucun paiement pour la reservation " + reservationId));
+    public PaymentResponseDTO findByReservation(Long reservationId, Long userId, boolean admin) {
+        Paiement paiement = paiementRepository.findByReservationId(reservationId).orElseThrow(() -> new ResourceNotFoundException("Aucun paiement pour la reservation " + reservationId));
+        verifierProprietaire(paiement, userId, admin);
+        return paymentMapper.toResponse(paiement);
     }
 
     @Transactional(readOnly = true)
-    public PaymentResponseDTO findByCleIdempotence(String cleIdempotence) {
-        return paiementRepository.findByCleIdempotence(cleIdempotence.trim()).map(paymentMapper::toResponse).orElseThrow(() -> new ResourceNotFoundException("Aucun paiement pour la cle d'idempotence " + cleIdempotence));
+    public PaymentResponseDTO findByCleIdempotence(String cleIdempotence, Long userId, boolean admin) {
+        Paiement paiement = paiementRepository.findByCleIdempotence(cleIdempotence.trim()).orElseThrow(() -> new ResourceNotFoundException("Aucun paiement pour la cle d'idempotence " + cleIdempotence));
+        verifierProprietaire(paiement, userId, admin);
+        return paymentMapper.toResponse(paiement);
+    }
+
+    private void verifierProprietaire(Paiement paiement, Long userId, boolean admin) {
+        if (!admin && !paiement.getReservation().getClient().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Paiement introuvable");
+        }
     }
 }

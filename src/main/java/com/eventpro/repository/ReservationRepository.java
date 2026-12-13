@@ -70,4 +70,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("nom") String nom,
             @Param("quantiteMin") Long quantiteMin
     );
+
+    List<Reservation> findByClientIdOrderByDateCreationDesc(Long clientId);
+
+    Optional<Reservation> findByIdAndClientId(Long id, Long clientId);
 }

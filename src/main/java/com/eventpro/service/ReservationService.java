@@ -53,17 +53,19 @@ public class ReservationService {
     }
 
     @Transactional
-    public ReservationResponseDTO create(ReservationRequestDTO dto) {
+    public ReservationResponseDTO create(ReservationRequestDTO dto, Long clientId) {
 
-        Evenement evenement = evenementRepository.findById(dto.evenementId()).orElseThrow(() -> new ResourceNotFoundException("Evenement introuvable : " + dto.evenementId()));
+        Evenement evenement = evenementRepository.findById(dto.evenementId())
+                .orElseThrow(() -> new ResourceNotFoundException("Evenement introuvable : " + dto.evenementId()));
         verifierVentesOuvertes(evenement);
 
-        Client client = clientRepository.findById(dto.clientId()).orElseThrow(() -> new ResourceNotFoundException("Client introuvable : " + dto.clientId()));
+        Client client = clientRepository.findById(clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Client introuvable"));
         if (!client.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce compte est desactive");
         }
 
-        Map<Long, CategorieBillet> categories = categorieBilletService.verrouiller(idsCategoryBillet(dto.lignes()), evenement.getId()); //idsDe(dto.lignes()) extracts the category ids from the request: [1, 2].
+        Map<Long, CategorieBillet> categories = categorieBilletService.verrouiller(idsCategoryBillet(dto.lignes()), evenement.getId());
 
         Reservation reservation = new Reservation();
         reservation.setReference(genererReference());
@@ -83,9 +85,14 @@ public class ReservationService {
     }
 
     @Transactional
-    public ReservationResponseDTO update(Long reservationId, ReservationUpdateDTO dto) {
+    public ReservationResponseDTO update(Long reservationId, ReservationUpdateDTO dto, Long clientId) {
 
-        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
+
+        if (!reservation.getClient().getId().equals(clientId)) {
+            throw new ResourceNotFoundException("Reservation introuvable : " + reservationId);
+        }
 
         if (reservation.getStatut() != StatutReservation.EN_ATTENTE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Seule une reservation en attente de paiement peut etre modifiee");
@@ -110,6 +117,19 @@ public class ReservationService {
         ajouterLignes(reservation, dto.lignes(), categories);
         appliquerPromotion(reservation, dto.codePromo());
 
+        return reservationMapper.toResponse(reservation);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReservationResponseDTO> findMine(Long clientId) {
+        return reservationMapper.toResponseList(
+                reservationRepository.findByClientIdOrderByDateCreationDesc(clientId));
+    }
+
+    @Transactional(readOnly = true)
+    public ReservationResponseDTO findMineById(Long reservationId, Long clientId) {
+        Reservation reservation = reservationRepository.findByIdAndClientId(reservationId, clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation introuvable : " + reservationId));
         return reservationMapper.toResponse(reservation);
     }
 
@@ -173,7 +193,8 @@ public class ReservationService {
         BigDecimal remise = BigDecimal.ZERO;
 
         if (codePromo != null && !codePromo.isBlank()) {
-            Promotion promotion = promotionRepository.findWithLockByCodeIgnoreCaseAndEvenementId(codePromo.trim(), reservation.getEvenement().getId()).orElseThrow(() -> new ResourceNotFoundException("Code promo inconnu pour cet evenement"));
+            Promotion promotion = promotionRepository.findWithLockByCodeIgnoreCaseAndEvenementId(codePromo.trim(), reservation.getEvenement().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Code promo inconnu pour cet evenement"));
 
             if (!promotion.estUtilisable()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce code promo n'est plus valide (expire ou limite atteinte)");
@@ -190,7 +211,8 @@ public class ReservationService {
     private void libererPromotion(Reservation reservation) {
         Promotion ancienne = reservation.getPromotion();
         if (ancienne != null) {
-            promotionRepository.findWithLockByCodeIgnoreCaseAndEvenementId(ancienne.getCode(), reservation.getEvenement().getId()).ifPresent(p -> p.setNombreUtilisations(Math.max(0, p.getNombreUtilisations() - 1)));
+            promotionRepository.findWithLockByCodeIgnoreCaseAndEvenementId(ancienne.getCode(), reservation.getEvenement().getId())
+                    .ifPresent(p -> p.setNombreUtilisations(Math.max(0, p.getNombreUtilisations() - 1)));
             reservation.setPromotion(null);
         }
     }

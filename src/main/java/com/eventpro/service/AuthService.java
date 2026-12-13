@@ -11,7 +11,7 @@ import com.eventpro.enums.Role;
 import com.eventpro.exception.EmailAlreadyUsedException;
 import com.eventpro.exception.RoleNotAllowedException;
 import com.eventpro.repository.UserRepository;
-import com.eventpro.security.UserPrincipal;
+import com.eventpro.security.AppUserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -53,7 +53,7 @@ public class AuthService {
         user = userRepository.save(user);
 
         String refreshToken = refreshTokenService.createRefreshToken(user);
-        return buildResponse(UserPrincipal.from(user), refreshToken);
+        return buildResponse(AppUserPrincipal.from(user), refreshToken);
     }
 
     @Transactional
@@ -62,7 +62,7 @@ public class AuthService {
         Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(normalizeEmail(request.email()), request.password()));
 
-        UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
+        AppUserPrincipal principal = (AppUserPrincipal) authentication.getPrincipal();
         User userRef = userRepository.getReferenceById(principal.getId());
         String refreshToken = refreshTokenService.createRefreshToken(userRef);
         return buildResponse(principal, refreshToken);
@@ -70,7 +70,7 @@ public class AuthService {
 
     public AuthResponse refresh(RefreshTokenRequest request) {
         RefreshTokenService.RotationResult result = refreshTokenService.rotate(request.refreshToken());
-        return buildResponse(UserPrincipal.from(result.user()), result.refreshToken());
+        return buildResponse(AppUserPrincipal.from(result.user()), result.refreshToken());
     }
 
     public void logout(RefreshTokenRequest request) {
@@ -89,7 +89,7 @@ public class AuthService {
         };
     }
 
-    private AuthResponse buildResponse(UserPrincipal principal, String refreshToken) {
+    private AuthResponse buildResponse(AppUserPrincipal principal, String refreshToken) {
         return new AuthResponse(
                 jwtService.generateAccessToken(principal),
                 refreshToken,

@@ -11,7 +11,6 @@ public record RegisterRequest(
         @NotBlank @Size(min = 8, max = 72) String password,
         @NotBlank @Size(max = 80) String firstName,
         @NotBlank @Size(max = 80) String lastName,
-        // Optional: defaults to CLIENT. Only CLIENT and ORGANISATEUR are accepted.
         Role role
 ) {
 }

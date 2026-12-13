@@ -10,7 +10,6 @@ public record AuthResponse(
         long refreshTokenExpiresIn,  // seconds
         UserInfo user
 ) {
-    /** Public user data only: no password, no secrets. */
     public record UserInfo(Long id, String email, Role role) {
     }
 }

@@ -13,10 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * Common logic for ALL accounts (client, organisateur, administrateur, agent):
- * email check, password hashing, cleaning, global list, activate / deactivate.
- */
 @Service
 public class UtilisateurService {
 

@@ -52,27 +52,31 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler))            // JSON 403
                 .headers(h -> h.frameOptions(f -> f.deny()).contentTypeOptions(Customizer.withDefaults())).authorizeHttpRequests(auth -> auth.requestMatchers("/error").permitAll().requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        // Authentication: public
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/users/clients").permitAll()
 
-                        // Swagger: reachable in dev only (springdoc is disabled in the prod profile)
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll().requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/api/users/clients/me").hasRole("CLIENT")
+                        .requestMatchers("/api/users/organisateurs/me").hasRole("ORGANISATEUR")
+                        .requestMatchers("/api/users/**").hasRole("ADMIN")
 
-                        // Events (ownership for publish/cancel is checked in EventService)
-                        .requestMatchers(HttpMethod.GET, "/api/events/**").permitAll().requestMatchers(HttpMethod.POST, "/api/events").hasAnyRole("ORGANISATEUR", "ADMIN").requestMatchers(HttpMethod.PATCH, "/api/events/*/publish", "/api/events/*/cancel").hasAnyRole("ORGANISATEUR", "ADMIN")
+                        .requestMatchers("/api/organisateurs/me/**").hasRole("ORGANISATEUR")
+                        .requestMatchers("/api/organisateurs/**").hasRole("ADMIN")
 
-                        // Promotions
-                        .requestMatchers(HttpMethod.POST, "/api/promotions/**").hasAnyRole("ORGANISATEUR", "ADMIN").requestMatchers(HttpMethod.GET, "/api/promotions/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/evenements/*/reservations").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/evenements/*/promotions/code/**").hasAnyRole("CLIENT", "ORGANISATEUR", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/evenements/*/promotions/**", "/api/evenements/avec-promotions").hasAnyRole("ORGANISATEUR", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/evenements/**").permitAll().requestMatchers(HttpMethod.POST, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
 
-                        // Reservations: create / view / cancel / pay (ownership checked in ReservationService)
+                        .requestMatchers(HttpMethod.POST, "/api/reservations").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.PUT, "/api/reservations/**").hasRole("CLIENT")
                         .requestMatchers("/api/reservations/**").hasAnyRole("CLIENT", "ADMIN")
+                        .requestMatchers("/api/paiements/**").hasAnyRole("CLIENT", "ADMIN")
 
-                        // Tickets
-                        .requestMatchers(HttpMethod.POST, "/api/tickets/*/check-in").hasAnyRole("AGENT", "ADMIN").requestMatchers(HttpMethod.GET, "/api/tickets/**").hasAnyRole("CLIENT", "ORGANISATEUR", "AGENT", "ADMIN")
-
-                        // Refunds
-                        .requestMatchers("/api/refunds/**").hasAnyRole("CLIENT", "ADMIN")
-
+                        .requestMatchers("/api/checkin/**").hasAnyRole("AGENT_CONTROLE", "ADMIN")
                         .anyRequest().authenticated()).authenticationProvider(authenticationProvider()).addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

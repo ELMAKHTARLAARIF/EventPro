@@ -1,6 +1,6 @@
 package com.eventpro.service;
 
-import com.eventpro.security.UserPrincipal;
+import com.eventpro.security.AppUserPrincipal;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
@@ -52,7 +52,7 @@ public class JwtService {
         this.issuer = issuer;
     }
 
-    public String generateAccessToken(UserPrincipal principal) {
+    public String generateAccessToken(AppUserPrincipal principal) {
         Instant now = Instant.now();
         return Jwts.builder().id(UUID.randomUUID().toString()).issuer(issuer).subject(principal.getUsername()).claim(CLAIM_USER_ID, principal.getId()).claim(CLAIM_ROLE, principal.getRole().name()).issuedAt(Date.from(now)).expiration(Date.from(now.plusMillis(accessExpirationMs))).signWith(signingKey, Jwts.SIG.HS256).compact();
     }
