@@ -15,16 +15,34 @@
 //    public AppUserPrincipal(User user) {
 //        this.user = user;
 //    }
-//    @Override
-//    public String getUsername(){return user.getNom();}
-//    @Override
-//    public String getPassword(){return user.getMotDePasse();}
-//    @Override
-//    public boolean isEnabled(){return user.isActif();}
+//
+//    // NO @Override: UserDetails has no getId(), this is your own method
+//    public Long getId() {
+//        return user.getId();
+//    }
+//
+//    public boolean isAdmin() {
+//        return getAuthorities().stream()
+//                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+//    }
 //
 //    @Override
+//    public String getUsername() {
+//        return user.getEmail();          // was getNom(): the login is the email
+//    }
 //
-//    public Collection<? extends GrantedAuthority> getAuthorities(){
+//    @Override
+//    public String getPassword() {
+//        return user.getMotDePasse();     // must be a BCrypt hash
+//    }
+//
+//    @Override
+//    public boolean isEnabled() {
+//        return user.isActif();
+//    }
+//
+//    @Override
+//    public Collection<? extends GrantedAuthority> getAuthorities() {
 //        return List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()));
 //    }
 //}

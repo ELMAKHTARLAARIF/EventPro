@@ -23,9 +23,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // CSRF disabled: EventPro is a stateless REST API. Every request carries its own
-                // credentials in the Authorization header, and no session cookie exists that a
-                // browser could send automatically, so a CSRF attack has nothing to exploit.
+
                 .csrf(csrf -> csrf.disable())
 
                 // No HttpSession is created: credentials are checked on every request.
@@ -37,27 +35,26 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                        // 1. Public: Swagger + event catalogue (read only)
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/evenements/**").permitAll()
 
-                        // 2. Event management: organisateur + admin
+                        //  Event management: organisateur + admin
                         .requestMatchers(HttpMethod.POST, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/evenements/**").hasAnyRole("ORGANISATEUR", "ADMIN")
 
-                        // 3. Reservations and payments: client + admin
+                        //  Reservations and payments: client + admin
                         .requestMatchers("/api/reservations/**").hasAnyRole("CLIENT", "ADMIN")
                         .requestMatchers("/api/paiements/**").hasAnyRole("CLIENT", "ADMIN")
 
-                        // 4. Ticket validation: agent de contrôle + admin
+                        //  Ticket validation: agent de contrôle + admin
                         .requestMatchers("/api/billets/valider/**").hasAnyRole("AGENT_CONTROLE", "ADMIN")
 
-                        // 5. Administration: admin only
+                        //  Administration: admin only
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
-                        // 6. Everything not declared above requires authentication
+                        //  Everything not declared above requires authentication
                         .anyRequest().authenticated()
                 );
 
