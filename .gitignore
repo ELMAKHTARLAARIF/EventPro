@@ -9,6 +9,7 @@ build/
 .apt_generated
 .classpath
 .env
+.eventpro-key.pem
 .factorypath
 .project
 .settings
@@ -36,3 +37,4 @@ out/
 
 ### VS Code ###
 .vscode/
+eventpro-key.pem
